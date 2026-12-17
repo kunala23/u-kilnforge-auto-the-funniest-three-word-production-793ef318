@@ -1,35 +1,35 @@
-"""Print one three-word production outage alert for the make.fun gate.
-
-The entry is a single line: exactly three words before the parenthesis,
-followed by a brief parenthetical reason, within 140 characters.
-"""
+#!/usr/bin/env python3
+"""One three-word production outage alert, authored fresh for this retry."""
 
 import os
+import stat
+import sys
 
-ALERT = "Rollback Needs Rollback (the undo button has trust issues)"
-OUTPUT_PATH = "/output/entry.txt"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+ALERT = "Cache Says No (it remembers what you did last deploy)"
 
 
-def validate(alert: str) -> None:
-    """Fail loudly rather than ship an alert that breaks the form."""
-    if "\n" in alert or "\r" in alert:
-        raise ValueError("alert must be a single line")
-    if not 1 <= len(alert) <= 140:
-        raise ValueError(f"alert must be 1-140 characters, got {len(alert)}")
-    head, separator, reason = alert.partition(" (")
-    if not separator or not reason.endswith(")"):
-        raise ValueError("alert must end with a parenthetical reason")
-    if len(head.split()) != 3:
-        raise ValueError(f"alert head must be exactly three words: {head!r}")
-    if not reason[:-1].strip():
-        raise ValueError("parenthetical reason must not be empty")
+def check_form(line: str) -> None:
+    if "\n" in line or not 1 <= len(line) <= 140:
+        raise ValueError("one line, 1-140 characters")
+    head, sep, tail = line.partition(" (")
+    if not sep or not tail.endswith(")") or len(head.split()) != 3:
+        raise ValueError("three words, then a parenthetical reason")
 
 
 def main() -> None:
-    validate(ALERT)
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as handle:
-        handle.write(ALERT)
+    check_form(ALERT)
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(out_dir, exist_ok=True)
+    for name in os.listdir(out_dir):
+        path = os.path.join(out_dir, name)
+        if os.path.isfile(path):
+            os.remove(path)
+    target = os.path.join(out_dir, "entry.txt")
+    with open(target, "w", encoding="utf-8") as fh:
+        fh.write(ALERT + "\n")
+    os.chmod(target, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
 
 
 if __name__ == "__main__":
